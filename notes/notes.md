@@ -1,0 +1,37 @@
+# Guiding notes and questions during implementation
+
+- Start with a simple audio engine that has clients on different platforms
+  - mumble seems to fit the bill
+  - what is the mumble architecture?
+      - Uses 
+        - TCP for framework & messaging
+          - protocol buffers (protobuf) messages
+        - UDP for real-time audio
+        - Opus codec for (voice) audio (de)compression
+      - [libmumble](https://github.com/mumble-voip/libmumble) is a library which serves as foundation to mumble clients and server applications
+        - what is the relationship with the application? Using the library?
+          - https://deepwiki.com/mumble-voip/libmumble
+      - [mumble](https://github.com/mumble-voip/mumble) is the mumble application: client and server
+        - src/murmur/server.cpp handles the UDP audio thread
+        - **client** has a [plugin system](https://github.com/mumble-voip/mumble/tree/master/docs/dev/plugins) for extending mumble with custom functionality
+          - Plugin adheres to mumble/plugins/MumblePlugin.
+            - plugin can receive and alter audio (in the client). See for example: 
+              - mumble_onAudioInput() - no user reference
+              - mumble_onAudioSourceFetched() - user reference
+          - mumble/plugins/src/client/API_v* lists the API functions which can be used by plugins
+          - src/client/pluginmanager.cpp plugins within mumble
+      - [pymumble](https://github.com/azlux/pymumble)
+        - python library (for client?)
+        - dead
+          - refers to mumblelibrary as alternative (in progress)
+      - mumble offers more than audio alone e.g., channels and text
+      - How do we add the transcription logic ?
+        - [x] Plugin in a standard client
+            - Lowest barrier of entry
+        - [] Custom client (using lib)
+        - [] Custom server (using lib) 
+        - [] Extending the server
+            - Adds a responsibility to the server 
+              - requires our own instance to compile = extra complexity for the Start
+              - makes the server more complex
+            - Least amount of latency
