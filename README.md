@@ -11,8 +11,8 @@ In the backend, a server is running that hosts the system. This server handles t
 In the first phase we'll rely on Mumble to capture the sound. Mumble itself does a great job at facilitating group calls. 
 Furthermore, the different Mumble apps allow us to focus on the processing, rather than connecting and capturing audio. 
 
-``` Mermaid
-flowchart
+``` mermaid
+flowchart TB
     Browser --> Server 
     Mumble --> Server
 
