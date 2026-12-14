@@ -1,0 +1,118 @@
+# Live transcript balloons
+
+A WebSocket protocol and demo server that push transcriptions to a viewer while
+they are still being produced. The server sends a balloon as soon as its first
+words are available, extends or corrects it as more context arrives, and opens a
+new balloon when the speaker starts a new utterance.
+
+A scripted feed stands in for a speech engine, so the whole thing runs without
+audio or ML dependencies.
+
+## Run
+
+```sh
+uv run server                 # http://127.0.0.1:8765/
+uv run server --speed 2       # play the script twice as fast
+uv run server --port 9000
+```
+
+The browser page connects to `ws://<host>:<port>/ws` and renders balloons live.
+Late viewers get a snapshot of everything produced so far, then continue with
+live updates.
+
+## Protocol: `transcript-balloons/1`
+
+All frames are JSON text. The server only pushes; viewers do not send messages
+(WebSocket ping frames handle liveness).
+
+### `hello`
+
+Sent once on connect, including a snapshot of every balloon so far.
+
+```json
+{
+  "type": "hello",
+  "protocol": "transcript-balloons/1",
+  "session": {
+    "id": "demo-1a2b3c4d",
+    "started_at": "2026-12-14T15:00:00.000+00:00",
+    "ended_at": null
+  },
+  "balloons": [
+    {
+      "id": "b1",
+      "speaker": {"id": "alice", "name": "Alice"},
+      "timestamp": "2026-12-14T15:00:01.234+00:00",
+      "revision": 2,
+      "text": "So the thing about real-time",
+      "final": false
+    }
+  ]
+}
+```
+
+### `balloon`
+
+An upsert for one balloon: sent when the balloon first appears and again on
+every change.
+
+```json
+{
+  "type": "balloon",
+  "session_id": "demo-1a2b3c4d",
+  "balloon": {
+    "id": "b1",
+    "speaker": {"id": "alice", "name": "Alice"},
+    "timestamp": "2026-12-14T15:00:01.234+00:00",
+    "revision": 3,
+    "text": "So the thing about real-time transcription is latency.",
+    "final": false
+  }
+}
+```
+
+- `id` is stable for the balloon's whole lifetime; a new utterance gets a new
+  `id`.
+- `text` is always the complete current content, never a delta. It may grow or
+  rewrite earlier words when the engine revises its hypothesis.
+- `revision` starts at 1 and increases with every content change. A client
+  applies a balloon only when `revision` is greater than the last applied one,
+  so messages are idempotent and safe after reconnects.
+- `final: true` means the balloon will never change again.
+- `timestamp` is when the balloon's first words arrived.
+- `speaker` identifies who is talking.
+
+### `session_end`
+
+```json
+{
+  "type": "session_end",
+  "session": {"id": "demo-1a2b3c4d", "ended_at": "2026-12-14T15:00:20.000+00:00"}
+}
+```
+
+No `balloon` messages follow it.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/server/protocol.py` | Wire model and message builders |
+| `src/server/session.py` | Authoritative state, revisions, subscriber fan-out |
+| `src/server/script.py` | Scripted engine: timed beats, including corrections |
+| `src/server/app.py` | WebSocket + HTTP server and CLI |
+| `src/server/static/index.html` | Browser visualization |
+
+The fan-out coalesces updates per viewer: a slow client receives the latest
+complete text for each changed balloon, not every intermediate revision. State
+is bounded by the number of balloons rather than the update rate.
+
+To replace the scripted feed with a real engine, call `Session.open_balloon()`
+when a segment starts and `Session.update_balloon()` whenever the hypothesis
+changes or becomes final. Everything downstream stays the same.
+
+## Test
+
+```sh
+uv run python -m unittest discover -s tests -v
+```

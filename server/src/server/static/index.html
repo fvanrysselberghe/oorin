@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live transcript</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: white;
+      --surface: #131923;
+      --surface-2: #1a2230;
+      --border: #242e3d;
+      --fg: #e6edf3;
+      --muted: #8b98a9;
+      --accent: #58a6ff;
+      --live: #3fb950;
+      --down: #f85149;
+      --s0: #79c0ff;
+      --s1: #ffa6c9;
+      --s2: #7ee787;
+      --s3: #f2cc60;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg);
+    }
+
+    body {
+      margin: 0 auto;
+      padding: 32px 20px 80px;
+      max-width: 780px;
+      background: var(--bg);
+      color: var(--fg);
+      font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 650;
+      letter-spacing: .01em;
+    }
+
+    .protocol {
+      color: var(--muted);
+      font: 12px ui-monospace, "Cascadia Code", Consolas, monospace;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status[data-kind="live"] .dot {
+      background: var(--live);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+
+    .status[data-kind="connecting"] .dot {
+      background: var(--accent);
+    }
+
+    .status[data-kind="down"] .dot {
+      background: var(--down);
+    }
+
+    @keyframes pulse {
+      50% {
+        opacity: .35;
+      }
+    }
+
+    #log {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .balloon {
+      padding: 14px 18px 15px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--speaker, var(--accent));
+      border-radius: 10px;
+      transition: border-color .2s ease, background .2s ease;
+    }
+
+    .balloon.interim {
+      background: linear-gradient(90deg, var(--surface-2), var(--surface) 55%);
+    }
+
+    .meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+
+    .speaker {
+      color: var(--speaker, var(--fg));
+      font-weight: 650;
+    }
+
+    time {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge {
+      margin-left: auto;
+      padding: 1px 7px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+
+    .badge::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin-right: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      vertical-align: 1px;
+    }
+
+    .text {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .balloon.interim .text::after {
+      content: "▍";
+      margin-left: 2px;
+      color: var(--accent);
+      animation: blink 1.1s step-end infinite;
+    }
+
+    @keyframes blink {
+      50% {
+        opacity: 0;
+      }
+    }
+
+    .balloon.speaker-0 {
+      --speaker: var(--s0);
+    }
+
+    .balloon.speaker-1 {
+      --speaker: var(--s1);
+    }
+
+    .balloon.speaker-2 {
+      --speaker: var(--s2);
+    }
+
+    .balloon.speaker-3 {
+      --speaker: var(--s3);
+    }
+
+    .balloon.speaker-4 {
+      --speaker: #d2a8ff;
+    }
+
+    #empty {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="brand">
+      <h1>Oorin</h1>
+    </div>
+    <div class="status" id="status" data-kind="connecting">
+      <span class="dot"></span><span id="status-label">connecting…</span>
+    </div>
+  </header>
+
+  <main id="log" aria-live="polite"></main>
+  <p id="empty">Waiting for the first words…</p>
+
+  <footer>
+    <span id="session">session —</span>
+    <span id="count">0 balloons</span>
+  </footer>
+
+  <script>
+    "use strict";
+
+    const SPEAKER_CLASSES = 5;
+    const log = document.getElementById("log");
+    const empty = document.getElementById("empty");
+    const status = document.getElementById("status");
+    const statusLabel = document.getElementById("status-label");
+    const sessionLabel = document.getElementById("session");
+    const countLabel = document.getElementById("count");
+
+    const balloons = new Map();
+    let ended = false;
+
+    function setStatus(label, kind) {
+      statusLabel.textContent = label;
+      status.dataset.kind = kind;
+    }
+
+    function speakerClass(id) {
+      let hash = 0;
+      for (const char of id) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+      return `speaker-${hash % SPEAKER_CLASSES}`;
+    }
+
+    function formatTime(iso) {
+      const date = new Date(iso);
+      return Number.isNaN(date.getTime()) ? iso : date.toLocaleTimeString();
+    }
+
+    function updateCount() {
+      const final = [...balloons.values()].filter((entry) => entry.final).length;
+      const total = balloons.size;
+      countLabel.textContent = `${total} balloon${total === 1 ? "" : "s"}` +
+        (final ? ` · ${final} final` : "");
+      empty.hidden = total > 0;
+    }
+
+    function createCard(balloon) {
+      const card = document.createElement("article");
+      card.className = `balloon interim ${speakerClass(balloon.speaker.id)}`;
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+
+      const speaker = document.createElement("span");
+      speaker.className = "speaker";
+      speaker.textContent = balloon.speaker.name;
+
+      const time = document.createElement("time");
+      time.dateTime = balloon.timestamp;
+      time.textContent = formatTime(balloon.timestamp);
+
+      const badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = "interim";
+
+      meta.append(speaker, time, badge);
+
+      const text = document.createElement("p");
+      text.className = "text";
+
+      card.append(meta, text);
+      return { card, text, badge };
+    }
+
+    function applyBalloon(balloon) {
+      const nearBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
+
+      let entry = balloons.get(balloon.id);
+      if (entry && balloon.revision <= entry.revision) return;
+
+      if (!entry) {
+        const { card, text, badge } = createCard(balloon);
+        entry = { revision: 0, final: false, card, text, badge };
+        balloons.set(balloon.id, entry);
+        log.append(card);
+      }
+
+      entry.revision = balloon.revision;
+      entry.final = balloon.final;
+      entry.text.textContent = balloon.text;
+      entry.badge.hidden = balloon.final;
+      entry.card.classList.toggle("interim", !balloon.final);
+      entry.card.classList.toggle("final", balloon.final);
+      updateCount();
+
+      if (nearBottom) window.scrollTo({ top: document.documentElement.scrollHeight });
+    }
+
+    function reset() {
+      balloons.clear();
+      log.replaceChildren();
+      updateCount();
+    }
+
+    function handle(message) {
+      if (message.type === "hello") {
+        ended = false;
+        reset();
+        sessionLabel.textContent = `session ${message.session.id}`;
+        for (const balloon of message.balloons) applyBalloon(balloon);
+        return;
+      }
+      if (message.type === "balloon") {
+        applyBalloon(message.balloon);
+        return;
+      }
+      if (message.type === "session_end") {
+        ended = true;
+        setStatus("session ended", "ended");
+      }
+    }
+
+    function connect() {
+      const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+      const socket = new WebSocket(`${scheme}//127.0.0.1:8765/ws`);
+
+      socket.addEventListener("open", () => setStatus("live", "live"));
+      socket.addEventListener("message", (event) => {
+        try {
+          handle(JSON.parse(event.data));
+        } catch (error) {
+          console.error("bad transcript message", error);
+        }
+      });
+      socket.addEventListener("close", () => {
+        if (ended) {
+          setStatus("session ended", "ended");
+          return;
+        }
+        setStatus("reconnecting…", "down");
+        setTimeout(connect, 2000);
+      });
+    }
+
+    updateCount();
+    connect();
+  </script>
+</body>
+
+</html>
