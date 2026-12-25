@@ -14,7 +14,7 @@ Elder people often don't use standard language. Hence we should accomodate the u
 Group conversations are often private (inheritance discussions, company strategy,...). Therefore we prefer local processing over accuracy.
 
 We want the barrier to adoption to be low and early. Therefore we are ok with releasing a product which isn't feature complete yet. For example, while we may want to be a local device in the end, we could start with a service running on your own device or use off the shelf mics instead of custom designed beamforming mics.
-i
+
 We believe we can build on the shoulder of others. This may include:
 - Reusing a known protocol for audio or text transfer
 - Reusing (the core of) an open source speech client or calling software
