@@ -95,7 +95,7 @@ class ServerTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIn(b"200 OK", response)
         self.assertIn(b"text/html", response)
-        self.assertIn(b"transcript-balloons/1", response)
+        self.assertRegex(response, rb"\blocation\.host\b")
 
 
 if __name__ == "__main__":
