@@ -354,7 +354,8 @@
 
     function connect() {
       const scheme = location.protocol === "https:" ? "wss:" : "ws:";
-      const socket = new WebSocket(`${scheme}//127.0.0.1:8765/ws`);
+      const host = location.host || "127.0.0.1:8765";
+      const socket = new WebSocket(`${scheme}//${host}/ws`);
 
       socket.addEventListener("open", () => setStatus("live", "live"));
       socket.addEventListener("message", (event) => {
