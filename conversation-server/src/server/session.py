@@ -76,10 +76,69 @@ class Session:
         self._publish(balloon_id)
         return value
 
-    def end(self) -> None:
+    def apply_balloon(
+        self,
+        balloon_id: str,
+        speaker: Speaker,
+        text: str,
+        revision: int,
+        *,
+        timestamp: str | None = None,
+        final: bool = False,
+    ) -> Balloon:
+        """Apply an idempotent upsert from the STT engine.
+
+        The engine owns revisions. A message with an unknown id creates the
+        balloon with that revision; a known id only moves forward. This makes
+        reconnects and repeated snapshots safe.
+        """
+
+        if not text:
+            raise ValueError("a balloon needs at least one word")
+        revision = max(1, int(revision))
+        existing = self.balloons.get(balloon_id)
+        if existing is None:
+            value = Balloon(
+                id=balloon_id,
+                speaker=speaker,
+                timestamp=timestamp or protocol.utc_now(),
+                text=text,
+                revision=revision,
+                final=final,
+            )
+            self.balloons[balloon_id] = value
+            self._publish(balloon_id)
+            return value
+
+        if revision <= existing.revision:
+            return existing
+        if existing.final:
+            return existing
+
+        existing.speaker = speaker
+        existing.timestamp = timestamp or existing.timestamp
+        existing.text = text
+        existing.final = final
+        existing.revision = revision
+        self._publish(balloon_id)
+        return existing
+
+    def adopt_session_id(
+        self, session_id: str, *, started_at: str | None = None
+    ) -> bool:
+        """Use the engine's session id while the session is still empty."""
+
+        if self.balloons or self.ended_at is not None:
+            return False
+        self.id = session_id
+        if started_at:
+            self.started_at = started_at
+        return True
+
+    def end(self, ended_at: str | None = None) -> None:
         if self.ended_at is not None:
             return
-        self.ended_at = protocol.utc_now()
+        self.ended_at = ended_at or protocol.utc_now()
         for subscriber in self._subscribers:
             subscriber.ended = True
             subscriber.event.set()
