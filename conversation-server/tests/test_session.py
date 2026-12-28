@@ -64,6 +64,20 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         session.update_balloon("b1", "Hello there, world!")
         self.assertTrue(subscriber.event.is_set())
 
+    def test_unsubscribe_only_stops_updates_for_that_viewer(self) -> None:
+        session = Session("s1")
+        session.open_balloon("b1", ALICE, "Hello")
+        leaving, _ = session.subscribe()
+        remaining, _ = session.subscribe()
+
+        session.unsubscribe(leaving)
+        session.update_balloon("b1", "Hello there")
+
+        self.assertFalse(leaving.event.is_set())
+        self.assertFalse(leaving.dirty)
+        self.assertTrue(remaining.event.is_set())
+        self.assertEqual(list(remaining.dirty), ["b1"])
+
     def test_late_subscriber_sees_ended_session(self) -> None:
         session = Session("s1")
         session.open_balloon("b1", ALICE, "Done", final=True)
