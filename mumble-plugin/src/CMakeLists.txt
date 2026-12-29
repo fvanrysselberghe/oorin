@@ -2,12 +2,17 @@ find_package(Threads REQUIRED)
 
 add_library(oorin_plugin MODULE
 	oorin_listener.cpp
+	stt_client.cpp
 )
 
 target_link_libraries(oorin_plugin PRIVATE
 	oorin::mumble_plugin_api
 	Threads::Threads
 )
+
+if(WIN32)
+	target_link_libraries(oorin_plugin PRIVATE ws2_32)
+endif()
 
 set_target_properties(oorin_plugin PROPERTIES
 	CXX_STANDARD 20
