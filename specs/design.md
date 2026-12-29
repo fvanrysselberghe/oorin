@@ -19,7 +19,7 @@ Capture is done by a plugin in an extra "transcription"-client which runs on a (
 
 Next to a high-quality voice signal, mumble provides per use audio packets. The latter reduces the need for diarization later. 
 
-### Speech to text
+### Speech to text (STT) engine
 
 Audio capture sends the annotated audio packets to the speech to text engine (STT-engine). The engine transcribes the stream as it comes in. The transcription is annotated with word timestamps for later processing. 
 
@@ -29,9 +29,16 @@ Transcription uses the ['cohere transcribe 2.0 nano'-model](https://cohere.com/b
 
 The speech to text server is responsible for the required pre- and post-processing. Pre-processing may for example consist of splitting a large stream into smaller chuncks to limit the context window. Post-processing on the other hand creates text-bullet sized packages and creates the interleaving based on the timestamps.
 
+For details see:
+- [`stt-engine-requirements.md`](stt-engine-requirements.md) – functional and
+  non-functional requirements, interfaces and acceptance criteria.
+- [`stt-engine-design.md`](stt-engine-design.md) – components, wire protocols,
+  balloon state machine, ordering, threading, build integration and tests.
+
 ### Conversation server
 
 The conversation server hosts the conversation. It allows a client to connect to a conversation and follow its progress. The server itself needs little processing. It's logic is limited to updating text bullets as additional data comes in. 
+
 
 ## Programming Languages
 

@@ -13,11 +13,25 @@ Furthermore, the different Mumble apps allow us to focus on the processing, rath
 
 ``` mermaid
 flowchart TB
-    Browser --> Server 
-    Mumble --> Server
+    Browser --> Server
+    Mumble -->|audio.cpp transcription| STT[stt-engine]
+    STT -->|balloons| Server
 
     Phone --> Mumble
 ```
+
+## Components
+
+| Directory | Responsibility |
+| --- | --- |
+| `mumble-plugin/` | Captures per-user audio in a Mumble client and sends it to the STT engine |
+| `stt-engine/` | C++20 streaming transcription, balloonization and balloon publication |
+| `conversation-server/` | Balloon state, revisions and WebSocket fan-out to viewers |
+| `frontend/`, `mumble-client/` | Viewer and client work in progress |
+
+See [`stt-engine/README.md`](stt-engine/README.md) for build, run and replay
+instructions, and the [STT requirements](specs/stt-engine-requirements.md) and
+[design](specs/stt-engine-design.md) for the contracts.
 
 
 
